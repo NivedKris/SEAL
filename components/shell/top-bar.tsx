@@ -60,7 +60,7 @@ export function TopBar({ tenant = "basic" }: { tenant?: TenantId }) {
             <span className="flex items-center gap-2.5">
               {/* the hospital's own brand leads; SEAL is the engine underneath */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={TENANTS[tenant].logo!.src} alt={TENANTS[tenant].hospital} width={TENANTS[tenant].logo!.width} height={TENANTS[tenant].logo!.height} className="h-[40px] w-auto" />
+              <img src={TENANTS[tenant].logo!.src} alt={TENANTS[tenant].hospital} width={TENANTS[tenant].logo!.width} height={TENANTS[tenant].logo!.height} className="h-[48px] w-auto" />
               <span className="hidden border-l border-ink/15 pl-2.5 text-[10px] font-light leading-tight tracking-[0.18em] text-ink/50 lg:block">
                 WITH
                 <br />

@@ -50,7 +50,7 @@ function Card({ t, i }: { t: Tenant; i: number }) {
       <div className="relative flex h-24 items-center">
         {t.logo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={t.logo.src} alt={t.hospital} width={t.logo.width} height={t.logo.height} className="h-[84px] w-auto" />
+          <img src={t.logo.src} alt={t.hospital} width={t.logo.width} height={t.logo.height} className="h-[96px] w-auto" />
         ) : (
           <SealLogo height={60} className="text-ink" />
         )}

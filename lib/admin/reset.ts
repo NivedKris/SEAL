@@ -21,6 +21,7 @@ export async function resetDemo(d: Db, opts: { clearAiCalls?: boolean; workday?:
   const touched = [...live, ...scenarioClaims];
   const r: Record<string, number> = {};
   const del = async (col: string, filter: object) => (r[col] = (r[col] ?? 0) + (await d.collection(col).deleteMany(filter)).deletedCount);
+  r.historyRestored = await restoreHistory(d, touched);
   await del(C.claims, { _id: { $in: touched as never[] } });
   await del(C.findings, {});
   await del(C.questionSets, {});
@@ -32,7 +33,8 @@ export async function resetDemo(d: Db, opts: { clearAiCalls?: boolean; workday?:
   await del(C.mockDhpo, {});
   await del(C.events, {});
   await del(C.ruleProposals, {});
-  await del(C.learningCycles, {});
+  // A hospital's own import (what SEAL learned from its history) is not demo activity: it stays.
+  await del(C.learningCycles, { kind: { $ne: "hospital_history" } });
   await del(C.evalRuns, {});
   await del(C.rules, { author: "rule-miner" });
   await del(C.priorAuths, { "writtenBy.kind": "mock_insurer" });
@@ -57,6 +59,31 @@ export async function resetDemo(d: Db, opts: { clearAiCalls?: boolean; workday?:
   const clinics = opts.workday === false ? null : await seedClinics(d).catch((e) => ({ error: (e as Error).message }));
   await forget(d);
   return { workday, clinics, removed: r, restored: { encounters: seed.encounters.length, orders: seed.orders.length, claims: seed.claims.length }, baselineEval: baseline._id };
+}
+
+/**
+ * History claims worked on in the demo (Win it back) go back to how the history left them: only the
+ * versions the seeded insurer answers belong to, refused, with their refused lines waiting again.
+ */
+async function restoreHistory(d: Db, skip: string[]) {
+  const [drafts, answers, denials] = await Promise.all([
+    d.collection(C.recoveryDrafts).distinct("claimId"),
+    d.collection(C.remittances).distinct("claimId", { "writtenBy.kind": "mock_dhpo" }),
+    d.collection(C.denials).distinct("claimId", { $or: [{ draftId: { $exists: true } }, { writtenOffAt: { $exists: true } }] }),
+  ]);
+  const ids = [...new Set([...drafts, ...answers, ...denials].map(String))].filter((id) => !skip.includes(id));
+  let restored = 0;
+  for (const id of ids) {
+    const seeded = await d.collection(C.remittances).find({ claimId: id, "writtenBy.kind": "seed" }).sort({ claimVersion: 1 }).toArray();
+    if (!seeded.length) continue; // nothing to go back to: leave it as it is
+    const last = seeded.at(-1)!;
+    const refused = (last.lines as { activityId: string; denialCode?: string }[]).filter((l) => l.denialCode).map((l) => l.activityId);
+    await d.collection(C.remittances).deleteMany({ claimId: id, "writtenBy.kind": "mock_dhpo" });
+    await d.collection(C.claims).updateOne({ _id: id as never }, { $pull: { versions: { version: { $gt: last.claimVersion } } } as never, $set: { status: refused.length ? "refused" : "paid" } });
+    await d.collection(C.denials).updateMany({ claimId: id, activityId: { $in: refused } }, { $set: { status: "queued", writtenBy: last.writtenBy, writtenAt: last.writtenAt }, $unset: { draftId: "", reader: "", writtenOffBy: "", writtenOffAt: "" } });
+    restored++;
+  }
+  return restored;
 }
 
 export const SEED_META = { meta: seed.meta, assumptions: seed.assumptions, counts: seed.counts };

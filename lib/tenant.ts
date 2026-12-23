@@ -45,7 +45,7 @@ export const TENANTS: Record<TenantId, Tenant> = {
     label: "Apollo Clinic",
     hospital: "Apollo Clinic",
     db: "seal_apollo",
-    logo: { src: "/tenants/apollo/logo.png", width: 136, height: 72 },
+    logo: { src: "/tenants/apollo/logo-new-apollo.png", width: 318, height: 250 },
     note: "Basic + 57,140 of Apollo's own claims",
     deployment: {
       where: "On Apollo Clinic's own servers, between its HMS and the insurers. Claim data never leaves the clinic.",
